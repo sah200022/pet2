@@ -10,6 +10,7 @@ type Config struct {
 	DB_URL     string
 	JWT_SECRET string
 	Port       string
+	RedisAddr  string
 }
 
 func Load() *Config {
@@ -21,8 +22,9 @@ func Load() *Config {
 		DB_URL:     os.Getenv("DB_URL"),
 		JWT_SECRET: os.Getenv("JWT_SECRET"),
 		Port:       os.Getenv("Port"),
+		RedisAddr:  os.Getenv("REDIS_ADDR"),
 	}
-	if cfg.DB_URL == "" || cfg.JWT_SECRET == "" || cfg.Port == "" {
+	if cfg.DB_URL == "" || cfg.JWT_SECRET == "" || cfg.Port == "" || cfg.RedisAddr == "" {
 		log.Fatal("Missing required environment variables")
 	}
 	return cfg
