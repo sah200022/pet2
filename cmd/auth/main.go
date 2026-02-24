@@ -4,6 +4,7 @@ import (
 	ArticleHandler "PetProject/internal/articles/handler"
 	ArticleRepository "PetProject/internal/articles/repository"
 	ArticleService "PetProject/internal/articles/service"
+	"PetProject/internal/cache"
 	"PetProject/internal/config"
 	"PetProject/internal/database"
 	"PetProject/internal/middleware"
@@ -28,6 +29,9 @@ func main() {
 	}
 	defer dbPool.Close()
 
+	//Подключение к redis
+	redisClient := cache.NewRedisClient(cfg.RedisAddr)
+
 	r := chi.NewRouter()
 	r.Use(JWT_Middleware.Logger)
 	r.Use(JWT_Middleware.Recoverer)
@@ -37,7 +41,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(authService)
 
 	articleRepo := ArticleRepository.NewArticleRepository(dbPool)
-	articleService := ArticleService.NewArticleService(articleRepo)
+	articleService := ArticleService.NewArticleService(articleRepo, redisClient)
 	articleHandler := ArticleHandler.NewArticleHandler(articleService)
 
 	jwtMiddleware := middleware.JWTMiddleware([]byte(cfg.JWT_SECRET))
