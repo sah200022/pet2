@@ -1,0 +1,1 @@
+DROP TABlE IF EXISTS articles;

@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: postgres_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: petproject
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: redis
+
+  app:
+    build: .
+    container_name: go_app
+    ports:
+      - "8081:8081"
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      DB_URL: postgres://postgres:postgres@postgres:5432/petproject?sslmode=disable
+      REDIS_ADDR: redis:6379
+      PORT: 8081
+      JWT_SECRET: secret jwt key
+volumes:
+  postgres_data:
