@@ -25,7 +25,10 @@ func main() {
 	//Подключение к БД
 	dbPool, err := database.NewPostgresPool(cfg.DB_URL)
 	if err != nil {
-		log.Fatal(err, "Failed to connect to DB")
+		log.Fatal("Failed to connect to DB", err)
+	}
+	if err := database.RunMigrations(cfg.DB_URL); err != nil {
+		log.Fatal("Failed to migrate database", err)
 	}
 	defer dbPool.Close()
 
