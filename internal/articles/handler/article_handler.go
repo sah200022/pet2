@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"PetProject/internal/articles/repository"
 	"PetProject/internal/articles/service"
 	"PetProject/internal/middleware"
+	response "PetProject/internal/response"
 	"encoding/json"
 	"github.com/go-chi/chi/v5"
 	"net/http"
@@ -33,26 +35,17 @@ func (h *ArticleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	var article ArticleRequest
 	if err := json.NewDecoder(r.Body).Decode(&article); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Json Decode Error",
-		})
+		response.Error(w, http.StatusBadRequest, "Json Decode Error")
 		return
 	}
 	userID, ok := r.Context().Value(middleware.ContextKeyUserID).(int)
 	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Unauthorized",
-		})
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 	err := h.articleService.Create(article.Title, article.Text, userID)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": err.Error(),
-		})
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -80,19 +73,16 @@ func (h *ArticleHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 
 	articles, total, err := h.articleService.GetAll(page, limit)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Internal Server Error",
-		})
+		response.Error(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-	response := map[string]interface{}{
-		"data":  articles,
-		"page":  page,
-		"limit": limit,
-		"total": total,
+	resp := response.ListResponse[repository.Article]{
+		Data:  articles,
+		Page:  page,
+		Limit: limit,
+		Total: total,
 	}
-	json.NewEncoder(w).Encode(response)
+	response.JSON(w, http.StatusOK, resp)
 }
 
 func (h *ArticleHandler) GetID(w http.ResponseWriter, r *http.Request) {
@@ -102,32 +92,23 @@ func (h *ArticleHandler) GetID(w http.ResponseWriter, r *http.Request) {
 
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Invalid ID",
-		})
+		response.Error(w, http.StatusBadRequest, "Invalid ID")
 		return
 	}
 
 	article, err := h.articleService.GetID(id)
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Not Found",
-		})
+		response.Error(w, http.StatusNotFound, "Not Found")
 		return
 	}
-	json.NewEncoder(w).Encode(article)
+	response.JSON(w, http.StatusOK, article)
 }
 
 func (h *ArticleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	_, ok := r.Context().Value(middleware.ContextKeyUserID).(int)
 	if !ok {
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Unauthorized",
-		})
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -135,18 +116,12 @@ func (h *ArticleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Invalid ID",
-		})
+		response.Error(w, http.StatusBadRequest, "Invalid ID")
 		return
 	}
 	err = h.articleService.Delete(id)
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error": "Not Found",
-		})
+		response.Error(w, http.StatusNotFound, "Not Found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

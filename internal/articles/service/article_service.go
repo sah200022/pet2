@@ -1,29 +1,20 @@
 package service
 
 import (
+	cacheArticle "PetProject/internal/articles/cache"
 	"PetProject/internal/articles/repository"
-	"PetProject/internal/cache"
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"github.com/redis/go-redis/v9"
-	"time"
 )
 
 type ArticleService struct {
 	articleRepo  *repository.ArticleRepository
-	articleCache *cache.RedisClient
-}
-
-type CacheArticle struct {
-	Data  []repository.Article `json:"data"`
-	Total int                  `json:"total"`
+	articleCache *cacheArticle.ArticleCache
 }
 
 func NewArticleService(
 	articleRepo *repository.ArticleRepository,
-	articleCache *cache.RedisClient,
+	articleCache *cacheArticle.ArticleCache,
 ) *ArticleService {
 	return &ArticleService{
 		articleRepo:  articleRepo,
@@ -45,6 +36,10 @@ func (a *ArticleService) Create(title string, text string, userID int) error {
 	if err != nil {
 		return err
 	}
+
+	ctx := context.Background()
+
+	a.articleCache.InvalidateArticles(ctx)
 	return nil
 }
 
@@ -52,36 +47,21 @@ func (a *ArticleService) Create(title string, text string, userID int) error {
 func (a *ArticleService) GetAll(page, limit int) ([]repository.Article, int, error) {
 	ctx := context.Background()
 
-	offset := (page - 1) * limit
-
-	cacheKey := fmt.Sprintf("articles:page:%d:limit:%d", page, limit)
-
-	cached, err := a.articleCache.Get(ctx, cacheKey)
-	if err == nil {
-		var result CacheArticle
-		if err := json.Unmarshal([]byte(cached), &result); err == nil {
-			return result.Data, result.Total, nil
-		}
-	}
-	if err != nil && err != redis.Nil {
-		return nil, 0, err
-	}
-
-	articles, total, err := a.articleRepo.GetAll(limit, offset)
+	articles, total, found, err := a.articleCache.GetArticles(ctx, page, limit)
 	if err != nil {
 		return nil, 0, err
 	}
-
-	response := CacheArticle{
-		Data:  articles,
-		Total: total,
+	if found {
+		return articles, total, nil
 	}
 
-	data, err := json.Marshal(response)
-	if err == nil {
-		a.articleCache.Set(ctx, cacheKey, string(data), time.Minute)
-	}
+	offset := (page - 1) * limit
 
+	articles, total, err = a.articleRepo.GetAll(limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	_ = a.articleCache.SetArticles(ctx, page, limit, articles, total)
 	return articles, total, nil
 }
 
@@ -92,5 +72,11 @@ func (a *ArticleService) GetID(id int) (repository.Article, error) {
 
 // удаление статьи
 func (a *ArticleService) Delete(id int) error {
-	return a.articleRepo.Delete(id)
+	err := a.articleRepo.Delete(id)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	a.articleCache.InvalidateArticles(ctx)
+	return nil
 }

@@ -1,9 +1,10 @@
 package main
 
 import (
-	ArticleHandler "PetProject/internal/articles/handler"
-	ArticleRepository "PetProject/internal/articles/repository"
-	ArticleService "PetProject/internal/articles/service"
+	cacheArticle "PetProject/internal/articles/cache"
+	articleHandler "PetProject/internal/articles/handler"
+	articleRepository "PetProject/internal/articles/repository"
+	articleService "PetProject/internal/articles/service"
 	"PetProject/internal/cache"
 	"PetProject/internal/config"
 	"PetProject/internal/database"
@@ -13,7 +14,7 @@ import (
 	"PetProject/internal/user/service"
 	"fmt"
 	"github.com/go-chi/chi/v5"
-	JWT_Middleware "github.com/go-chi/chi/v5/middleware"
+	jwtMiddleware "github.com/go-chi/chi/v5/middleware"
 	"log"
 	"net/http"
 )
@@ -34,18 +35,19 @@ func main() {
 
 	//Подключение к redis
 	redisClient := cache.NewRedisClient(cfg.RedisAddr)
+	articleCache := cacheArticle.NewArticleCache(redisClient)
 
 	r := chi.NewRouter()
-	r.Use(JWT_Middleware.Logger)
-	r.Use(JWT_Middleware.Recoverer)
+	r.Use(jwtMiddleware.Logger)
+	r.Use(jwtMiddleware.Recoverer)
 
 	userRepo := repository.NewUserRepository(dbPool)
 	authService := service.NewAuthService(userRepo, []byte(cfg.JWT_SECRET))
 	authHandler := handler.NewAuthHandler(authService)
 
-	articleRepo := ArticleRepository.NewArticleRepository(dbPool)
-	articleService := ArticleService.NewArticleService(articleRepo, redisClient)
-	articleHandler := ArticleHandler.NewArticleHandler(articleService)
+	articleRepo := articleRepository.NewArticleRepository(dbPool)
+	articleService := articleService.NewArticleService(articleRepo, articleCache)
+	articleHandler := articleHandler.NewArticleHandler(articleService)
 
 	jwtMiddleware := middleware.JWTMiddleware([]byte(cfg.JWT_SECRET))
 
